@@ -6,6 +6,7 @@
 
 **A calm, offline-first workspace with client-side encrypted cloud backup.**
 
+[![Build](https://img.shields.io/github/actions/workflow/status/SreerajJayarajan/vaultnote/ci.yml?branch=main&style=flat-square&label=build)](https://github.com/SreerajJayarajan/vaultnote/actions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-b9f17e?style=flat-square&labelColor=171d18)](LICENSE)
 [![React](https://img.shields.io/badge/React-18-61dafb?style=flat-square&logo=react)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178c6?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
@@ -15,13 +16,14 @@
 
 ---
 
-VaultNote is a local-first notes and tasks app. Working data is stored in IndexedDB so the core experience remains available offline. Supabase is the optional account and encrypted snapshot transport: content should be encrypted in the browser before it is sent to the database.
+VaultNote is a local-first notes and tasks app. Working data is stored in IndexedDB so the core experience remains available offline. Supabase provides an optional authentication and encrypted-snapshot backend. The sync helpers encrypt content in the browser before sending it to the database.
 
 ## Highlights
 
 - **Local-first:** notes and tasks are saved in IndexedDB.
 - **Offline-ready:** installable PWA shell with a service worker.
-- **Encryption primitives:** AES-256-GCM and PBKDF2 through the Web Crypto API.
+- **Client-side encryption:** AES-256-GCM with PBKDF2 key derivation.
+- **Supabase foundation:** email/password auth helpers and per-user encrypted snapshot upload/restore functions.
 - **Useful basics:** create, edit, search, pin and delete notes; create, edit, complete and delete tasks.
 - **Responsive:** desktop and mobile layouts.
 - **Open source:** MIT licensed.
@@ -66,26 +68,29 @@ VITE_SUPABASE_ANON_KEY=YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY
 
 Never put a Supabase service-role key in a browser app. The anon/publishable key is designed for client use when Row Level Security is enabled.
 
-## Security model and current limitations
+## Encryption and sync
 
-The encryption helpers derive a non-exportable AES-256-GCM key from a user-held passphrase using PBKDF2-HMAC-SHA-256 (600,000 iterations). AES-GCM requires a fresh unique 96-bit IV for every encryption. The plaintext passphrase and derived key must never be sent to Supabase.
+The sync module in `src/lib/sync.ts` exposes sign-up, sign-in, sign-out, encrypted snapshot upload and encrypted snapshot restore helpers. The encryption passphrase is separate from the Supabase account password. The app derives an AES-256-GCM key using PBKDF2-HMAC-SHA-256 (600,000 iterations); the plaintext passphrase and derived key are not sent to Supabase. The database stores the salt, IV and ciphertext, protected by per-user Row Level Security.
 
-**Supabase is scaffolded, not a finished sync feature yet.** The SQL schema and environment configuration are provided as integration foundations. Complete and test account authentication, encrypted upload, encrypted restore and multi-device behaviour before relying on cloud sync. The project has not undergone an independent security audit. The current planned model is an encrypted snapshot, not real-time merge or collaborative editing. Keep a separate backup.
+**Current limitation:** these Supabase helpers are not yet connected to a sync screen in the React interface. Sync is manual snapshot upload/restore, not automatic background sync, real-time merge or conflict-free collaboration. Pulling a snapshot replaces the local notes and tasks after successful decryption. Review and test the full flow before relying on it for important data. This project has not undergone an independent security audit; keep a separate backup.
 
 ## Project structure
 
 ```
 src/
-  lib/crypto.ts       # Web Crypto encryption helpers
-  lib/db.ts           # IndexedDB persistence
-  App.tsx             # Notes and tasks UI
-  main.tsx            # Application entry point
-  style.css           # Responsive dark interface
+  lib/
+    crypto.ts       # Web Crypto encryption helpers
+    db.ts           # IndexedDB persistence and restore
+    supabase.ts     # Supabase client configuration
+    sync.ts         # Auth and encrypted snapshot helpers
+  App.tsx           # Notes and tasks UI
+  main.tsx          # Application entry point
+  style.css         # Responsive dark interface
 public/
   manifest.webmanifest
   sw.js
 supabase/
-  schema.sql          # RLS-protected encrypted snapshot table
+  schema.sql        # RLS-protected encrypted snapshot table
 ```
 
 ## Roadmap
@@ -93,9 +98,10 @@ supabase/
 - [x] Local notes and task storage
 - [x] Responsive PWA shell
 - [x] AES-GCM / PBKDF2 encryption primitives
-- [x] Supabase schema with per-user Row Level Security
-- [ ] Complete in-app Supabase account and encrypted sync workflow
-- [ ] Conflict resolution and sync history
+- [x] Supabase client and auth/snapshot helper layer
+- [x] Supabase table with per-user Row Level Security
+- [ ] In-app Supabase account and sync screen
+- [ ] Automatic sync and conflict resolution
 - [ ] Automated tests and independent security review
 
 ## License
