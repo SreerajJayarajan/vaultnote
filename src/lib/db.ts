@@ -8,3 +8,13 @@ export async function removeNote(id:string){return (await db).delete('notes',id)
 export async function allTasks():Promise<Task[]>{return (await db).getAll('tasks');}
 export async function saveTask(task:Task){return (await db).put('tasks',task);}
 export async function removeTask(id:string){return (await db).delete('tasks',id);}
+
+// Used only after a cloud snapshot has been authenticated and decrypted successfully.
+export async function replaceAllData(notes:Note[],tasks:Task[]){
+ const database=await db;
+ const tx=database.transaction(['notes','tasks'],'readwrite');
+ await Promise.all([tx.objectStore('notes').clear(),tx.objectStore('tasks').clear()]);
+ for(const note of notes) await tx.objectStore('notes').put(note);
+ for(const task of tasks) await tx.objectStore('tasks').put(task);
+ await tx.done;
+}
